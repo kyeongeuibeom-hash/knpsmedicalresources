@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>딥프리저 시료 관리</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background:#f4f6f8; color:#222; }
+  header { background:#2b3a55; color:white; padding:12px 20px; display:flex; align-items:center; gap:12px; }
+  header h1 { margin:0; font-size:18px; flex:1; }
+  header button { background:#4a5e85; color:white; border:none; padding:8px 14px; border-radius:6px; cursor:pointer; font-size:13px; }
+  header button:hover { background:#5a709c; }
+  #layout { display:flex; height: calc(100vh - 54px); }
+  #sidebar { width:240px; background:white; border-right:1px solid #ddd; padding:14px; overflow-y:auto; }
+  #sidebar h2 { font-size:14px; margin:0 0 10px; color:#555; }
+  #freezerList { list-style:none; padding:0; margin:0 0 10px; }
+  #freezerList li { padding:8px 10px; border-radius:6px; cursor:pointer; margin-bottom:4px; display:flex; justify-content:space-between; align-items:center; font-size:14px; }
+  #freezerList li:hover { background:#eef2f7; }
+  #freezerList li.active { background:#d7e3f5; font-weight:bold; }
+  #freezerList li .small { font-size:11px; color:#777; font-weight:normal; }
+  .sidebar-btns { display:flex; gap:6px; flex-wrap:wrap; }
+  .sidebar-btns button { flex:1; font-size:12px; padding:6px 8px; border:1px solid #bbb; background:#fafafa; border-radius:5px; cursor:pointer; }
+  .sidebar-btns button:hover { background:#eee; }
+  #main { flex:1; padding:18px 22px; overflow-y:auto; }
+  .panel { background:white; border:1px solid #e2e5ea; border-radius:8px; padding:14px 16px; margin-bottom:16px; }
+  .panel h2 { margin:0 0 10px; font-size:15px; color:#333; display:flex; align-items:center; gap:10px; }
+  .panel h2 .meta { font-size:12px; color:#888; font-weight:normal; }
+  .btn { padding:6px 12px; font-size:13px; border:none; border-radius:5px; cursor:pointer; }
+  .btn-primary { background:#3e70c9; color:white; }
+  .btn-primary:hover { background:#5485dc; }
+  .btn-danger { background:#c94a4a; color:white; }
+  .btn-danger:hover { background:#dc6a6a; }
+  .btn-light { background:#eaecef; color:#333; }
+  .btn-light:hover { background:#dde0e4; }
+  /* Box table */
+  table.box-table { width:100%; border-collapse:collapse; font-size:13px; }
+  table.box-table th, table.box-table td { border-bottom:1px solid #ececec; padding:7px 8px; text-align:left; }
+  table.box-table th { background:#f8f9fb; color:#555; font-weight:600; }
+  table.box-table tr.box-row { cursor:pointer; }
+  table.box-table tr.box-row:hover { background:#f4f8ff; }
+  table.box-table tr.box-row.active { background:#dceaff; font-weight:600; }
+  .mini-btn { font-size:11px; padding:3px 8px; border:1px solid #ccc; background:#fafafa; border-radius:4px; cursor:pointer; margin-right:3px; }
+  .mini-btn:hover { background:#eee; }
+  /* Sample grid */
+  #gridWrap { overflow:auto; }
+  table.grid { border-collapse:collapse; user-select:none; }
+  table.grid th, table.grid td { width:52px; height:52px; border:1px solid #ccc; text-align:center; vertical-align:middle; font-size:11px; }
+  table.grid th { background:#f0f2f5; color:#666; }
+  table.grid td.cell { cursor:pointer; background:white; position:relative; }
+  table.grid td.cell:hover { outline:2px solid #86a8dc; outline-offset:-2px; z-index:1; }
+  table.grid td.cell.filled { font-weight:600; }
+  table.grid td.cell.released { color:#d32f2f !important; text-decoration:line-through; background:#ffe8d6 !important; }
+  table.grid td.cell.selected { outline:3px solid #e44c7a; outline-offset:-3px; z-index:2; }
+  table.grid td.cell.highlight-flash { animation: flashPink 1.2s ease-out 4; }
+  @keyframes flashPink { 0%,100% { outline:3px solid transparent; } 50% { outline:4px solid #ff4d8a; outline-offset:-4px; } }
+  .cell-inner { font-size:10px; line-height:1.15; overflow:hidden; padding:2px; }
+  .cell-inner .id { font-size:11px; }
+  .selection-toolbar { display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; font-size:13px; }
+  .selection-toolbar .count { color:#3e70c9; font-weight:600; }
+  .legend { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 12px; font-size:12px; }
+  .legend .item { display:flex; align-items:center; gap:5px; padding:3px 8px; border-radius:12px; background:#f2f3f6; }
+  .legend .item .sw { width:12px; height:12px; border-radius:3px; border:1px solid #aaa; }
+  /* Modal */
+  .modal-back { position:fixed; inset:0; background:rgba(0,0,0,0.45); display:none; align-items:center; justify-content:center; z-index:100; }
+  .modal-back.show { display:flex; }
+  .modal { background:white; border-radius:10px; padding:20px 24px; width: 520px; max-width: 94vw; max-height: 90vh; overflow-y:auto; }
+  .modal h3 { margin:0 0 12px; font-size:16px; }
+  .modal label { display:block; margin:10px 0 3px; font-size:13px; color:#444; font-weight:600; }
+  .modal input[type=text], .modal input[type=date], .modal select, .modal textarea {
+    width:100%; padding:7px 9px; border:1px solid #c5c8cc; border-radius:5px; font-size:13px; font-family:inherit;
+  }
+  .modal textarea { resize:vertical; min-height:60px; }
+  .modal .row { display:flex; gap:10px; }
+  .modal .row > * { flex:1; }
+  .modal-actions { margin-top:16px; display:flex; justify-content:flex-end; gap:8px; }
+  .tabs { display:flex; border-bottom:2px solid #e2e5ea; margin-top:10px; }
+  .tabs .tab { padding:8px 14px; cursor:pointer; font-size:13px; border-bottom:2px solid transparent; margin-bottom:-2px; }
+  .tabs .tab.active { border-bottom-color:#3e70c9; color:#3e70c9; font-weight:600; }
+  .tab-panel { display:none; padding-top:8px; }
+  .tab-panel.active { display:block; }
+  .released-box { background:#fff3e8; border:1px solid #ffbf85; padding:8px 12px; border-radius:6px; margin-top:6px; }
+  .hint { font-size:11px; color:#888; margin-top:3px; }
+  /* Search */
+  #searchResult table { width:100%; border-collapse:collapse; font-size:12px; }
+  #searchResult th, #searchResult td { border-bottom:1px solid #eee; padding:6px 8px; text-align:left; }
+  #searchResult th { background:#f7f8fa; position:sticky; top:0; }
+  #searchResult tr.result-row { cursor:pointer; }
+  #searchResult tr.result-row:hover { background:#f1f6ff; }
+  #searchResult tr.released td { color:#d32f2f; }
+  .search-filters { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+  .search-filters input, .search-filters select { padding:6px 8px; border:1px solid #ccc; border-radius:5px; font-size:13px; }
+  .empty { color:#999; text-align:center; padding:30px; font-size:13px; }
+  kbd { background:#eee; padding:1px 5px; border-radius:3px; font-size:11px; border:1px solid #ccc; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🧊 딥프리저 시료 관리</h1>
+  <button onclick="openSearch()">🔎 시료 검색</button>
+  <button onclick="exportData()">💾 내보내기</button>
+  <button onclick="document.getElementById('importFile').click()">📂 불러오기</button>
+  <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+</header>
+
+<div id="layout">
+  <aside id="sidebar">
+    <h2>딥프리저</h2>
+    <ul id="freezerList"></ul>
+    <div class="sidebar-btns">
+      <button onclick="addFreezer()">+ 추가</button>
+      <button onclick="renameFreezer()">이름</button>
+      <button onclick="deleteFreezer()">삭제</button>
+    </div>
+  </aside>
+
+  <main id="main">
+    <div class="panel" id="boxPanel">
+      <h2>📦 보관통 <span class="meta" id="boxMeta"></span>
+        <button class="btn btn-primary" style="margin-left:auto" onclick="openBoxModal()">+ 보관통 추가</button>
+      </h2>
+      <div id="boxTableWrap"></div>
+    </div>
+
+    <div class="panel" id="samplePanel" style="display:none">
+      <h2>🧪 시료 <span class="meta" id="sampleMeta"></span></h2>
+      <div class="selection-toolbar">
+        <button class="btn btn-primary" onclick="openEditForSelection()">✏️ 선택한 칸 입력/수정</button>
+        <button class="btn btn-light" onclick="clearSelection()">선택 해제</button>
+        <button class="btn btn-danger" onclick="clearSelectedCells()">선택 비우기</button>
+        <span class="count" id="selCount">0개 선택됨</span>
+        <span class="hint" style="margin-left:auto">
+          드래그: 직사각형 선택 · <kbd>Ctrl</kbd>+드래그: 직사각형 추가 · <kbd>Ctrl</kbd>+클릭: 개별 토글 · <kbd>Shift</kbd>+클릭: 범위 · 더블클릭: 단일 편집
+        </span>
+      </div>
+      <div id="legend" class="legend"></div>
+      <div id="gridWrap"></div>
+    </div>
+  </main>
+</div>
+
+<!-- Sample edit modal -->
+<div class="modal-back" id="editModal">
+  <div class="modal">
+    <h3 id="editTitle">시료 정보 입력</h3>
+    <div class="hint" id="editSubtitle"></div>
+    <div class="tabs">
+      <div class="tab active" data-tab="stored" onclick="switchTab('stored')">🧊 보관 중</div>
+      <div class="tab" data-tab="released" onclick="switchTab('released')">📤 반출됨</div>
+      <div class="tab" data-tab="keep" onclick="switchTab('keep')" id="keepTab" style="display:none">(기존 유지)</div>
+    </div>
+    <div class="tab-panel active" data-tab="stored">
+      <div class="row">
+        <div><label>보관 날짜</label><input type="date" id="s_date"></div>
+        <div><label>개체 번호</label><input type="text" id="s_id" placeholder="예: M-0123"></div>
+      </div>
+      <div class="row">
+        <div><label>종 (Species)</label><input type="text" id="s_species" placeholder="예: C57BL/6"></div>
+        <div><label>샘플 종류</label><input type="text" id="s_type" placeholder="예: Liver, Blood, DNA"></div>
+      </div>
+      <label>담당자</label><input type="text" id="s_handler" placeholder="예: 홍길동">
+      <div class="hint">여러 칸을 동시 편집할 때, 비워둔 칸은 기존 값을 유지합니다.</div>
+    </div>
+    <div class="tab-panel" data-tab="released">
+      <div class="row">
+        <div><label>보관 날짜</label><input type="date" id="r_date"></div>
+        <div><label>개체 번호</label><input type="text" id="r_id"></div>
+      </div>
+      <div class="row">
+        <div><label>종</label><input type="text" id="r_species"></div>
+        <div><label>샘플 종류</label><input type="text" id="r_type"></div>
+      </div>
+      <label>담당자</label><input type="text" id="r_handler">
+      <div class="released-box">
+        <div class="row">
+          <div><label>반출 날짜</label><input type="date" id="r_outDate"></div>
+          <div><label>반출 장소/대상</label><input type="text" id="r_outTo" placeholder="예: OO연구실 / 김OO 박사"></div>
+        </div>
+        <label>비고</label><textarea id="r_note"></textarea>
+      </div>
+    </div>
+    <div class="tab-panel" data-tab="keep">
+      <div class="hint">상태(보관/반출)는 그대로 두고, 위 탭에서 입력한 필드만 일괄 수정하려면 "보관 중" 탭에서 입력 후, 여기를 선택한 채로 저장하세요.</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-light" onclick="closeModal('editModal')">취소</button>
+      <button class="btn btn-primary" onclick="saveEdit()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- Box modal -->
+<div class="modal-back" id="boxModal">
+  <div class="modal">
+    <h3 id="boxModalTitle">보관통 추가</h3>
+    <label>보관통 이름</label>
+    <input type="text" id="box_name" placeholder="예: Box-2024-A">
+    <div class="row">
+      <div><label>행 (Row)</label><input type="text" id="box_row" placeholder="예: 1 또는 A"></div>
+      <div><label>열 (Column)</label><input type="text" id="box_col" placeholder="예: B 또는 3"></div>
+      <div><label>순서</label><input type="text" id="box_order" placeholder="예: 1, 2, 3..."></div>
+    </div>
+    <div class="hint">행·열·순서는 자유롭게 입력할 수 있습니다. (같은 칸에 여러 보관통을 쌓을 땐 순서로 구분)</div>
+    <div class="modal-actions">
+      <button class="btn btn-light" onclick="closeModal('boxModal')">취소</button>
+      <button class="btn btn-primary" onclick="saveBox()">저장</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- Move box modal -->
+<div class="modal-back" id="moveBoxModal">
+  <div class="modal" style="width:460px">
+    <h3>📦 보관통 이동</h3>
+    <div class="hint" id="moveBoxSubtitle"></div>
+    <label>이동할 딥프리저</label>
+    <select id="moveBoxTarget"></select>
+    <div class="hint">보관통과 그 안의 모든 시료 정보가 함께 이동됩니다.</div>
+    <div class="modal-actions">
+      <button class="btn btn-light" onclick="closeModal('moveBoxModal')">취소</button>
+      <button class="btn btn-primary" onclick="confirmMoveBox()">이동</button>
+    </div>
+  </div>
+</div>
+
+<!-- Search modal -->
+<div class="modal-back" id="searchModal">
+  <div class="modal" style="width:820px">
+    <h3>🔎 시료 검색</h3>
+    <div class="search-filters">
+      <input type="text" id="searchKeyword" placeholder="키워드 (개체번호/종/샘플종류/담당자/반출장소/비고)" style="flex:2; min-width:240px" onkeydown="if(event.key==='Enter')runSearch()">
+      <select id="searchStatus">
+        <option value="all">전체</option>
+        <option value="stored">🧊 보관 중만</option>
+        <option value="released">📤 반출됨만</option>
+      </select>
+      <select id="searchFreezer"><option value="all">모든 딥프리저</option></select>
+      <button class="btn btn-primary" onclick="runSearch()">검색</button>
+      <button class="btn btn-light" onclick="closeModal('searchModal')">닫기</button>
+    </div>
+    <div id="searchResult"></div>
+  </div>
+</div>
+
+<script>
+// ===== Data model =====
+// data = { freezers: [{id, name, boxes: [{id, name, row, col, order, samples: {cellKey: sampleObj}}]}] }
+const STORAGE_KEY = 'deepfreezer_data_v6';
+let data = loadData();
+let currentFreezerId = null;
+let currentBoxId = null;
+let editingBoxId = null;
+
+function loadData(){
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) return JSON.parse(raw);
+  } catch(e){}
+  return { freezers: [] };
+}
+function saveData(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function todayStr(){
+  const d = new Date(); const p=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+
+// ===== Freezer sidebar =====
+function renderFreezerList(){
+  const ul = document.getElementById('freezerList');
+  ul.innerHTML = '';
+  if(data.freezers.length===0){
+    ul.innerHTML = '<li style="color:#999; cursor:default">딥프리저가 없습니다</li>';
+  }
+  data.freezers.forEach(fz=>{
+    const li = document.createElement('li');
+    li.className = fz.id===currentFreezerId? 'active':'';
+    li.innerHTML = `<span>${escapeHtml(fz.name)}</span><span class="small">${fz.boxes.length}통</span>`;
+    li.onclick = ()=>selectFreezer(fz.id);
+    ul.appendChild(li);
+  });
+}
+function addFreezer(){
+  const name = prompt('새 딥프리저 이름:');
+  if(!name) return;
+  const fz = { id: uid(), name: name.trim(), boxes: [] };
+  data.freezers.push(fz); saveData();
+  currentFreezerId = fz.id; currentBoxId = null;
+  render();
+}
+function renameFreezer(){
+  const fz = getCurrentFreezer(); if(!fz){ alert('딥프리저를 선택하세요'); return; }
+  const name = prompt('새 이름:', fz.name); if(!name) return;
+  fz.name = name.trim(); saveData(); render();
+}
+function deleteFreezer(){
+  const fz = getCurrentFreezer(); if(!fz){ alert('딥프리저를 선택하세요'); return; }
+  if(!confirm(`"${fz.name}" 딥프리저와 그 안의 모든 데이터를 삭제합니다. 계속?`)) return;
+  data.freezers = data.freezers.filter(f=>f.id!==fz.id);
+  currentFreezerId=null; currentBoxId=null; saveData(); render();
+}
+function selectFreezer(id){ currentFreezerId=id; currentBoxId=null; render(); }
+function getCurrentFreezer(){ return data.freezers.find(f=>f.id===currentFreezerId); }
+function getCurrentBox(){ const f=getCurrentFreezer(); if(!f) return null; return f.boxes.find(b=>b.id===currentBoxId); }
+
+// ===== Box table =====
+function renderBoxTable(){
+  const fz = getCurrentFreezer();
+  const wrap = document.getElementById('boxTableWrap');
+  const meta = document.getElementById('boxMeta');
+  if(!fz){
+    wrap.innerHTML = '<div class="empty">왼쪽에서 딥프리저를 선택하거나 추가하세요.</div>';
+    meta.textContent = '';
+    return;
+  }
+  meta.textContent = `- ${fz.name} (${fz.boxes.length}통)`;
+  if(fz.boxes.length===0){
+    wrap.innerHTML = '<div class="empty">보관통이 없습니다. 우측 상단의 "+ 보관통 추가"로 추가하세요.</div>';
+    return;
+  }
+  // natural sort by row, col, order
+  const boxes = [...fz.boxes].sort((a,b)=>natCmp(a.row,b.row)||natCmp(a.col,b.col)||natCmp(a.order,b.order)||natCmp(a.name,b.name));
+  let html = '<table class="box-table"><thead><tr><th>행</th><th>열</th><th>순서</th><th>이름</th><th>사용량</th><th style="width:190px">관리</th></tr></thead><tbody>';
+  boxes.forEach(b=>{
+    const used = Object.values(b.samples||{}).filter(x=>x).length;
+    const active = b.id===currentBoxId?'active':'';
+    html += `<tr class="box-row ${active}" onclick="selectBox('${b.id}')">
+      <td>${escapeHtml(b.row||'')}</td>
+      <td>${escapeHtml(b.col||'')}</td>
+      <td>${escapeHtml(b.order||'')}</td>
+      <td>${escapeHtml(b.name)}</td>
+      <td>${used} / 100</td>
+      <td onclick="event.stopPropagation()">
+        <button class="mini-btn" onclick="editBox('${b.id}')">수정</button>
+        <button class="mini-btn" onclick="moveBox('${b.id}')">이동</button>
+        <button class="mini-btn" onclick="deleteBox('${b.id}')">삭제</button>
+      </td></tr>`;
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+function natCmp(a,b){
+  a=(a==null?'':String(a)); b=(b==null?'':String(b));
+  return a.localeCompare(b, undefined, {numeric:true, sensitivity:'base'});
+}
+function selectBox(id){ currentBoxId=id; render(); }
+
+// ===== Box modal =====
+function openBoxModal(){
+  const fz = getCurrentFreezer(); if(!fz){ alert('먼저 딥프리저를 선택하세요'); return; }
+  editingBoxId = null;
+  document.getElementById('boxModalTitle').textContent='보관통 추가';
+  ['box_name','box_row','box_col','box_order'].forEach(id=>document.getElementById(id).value='');
+  showModal('boxModal');
+  setTimeout(()=>document.getElementById('box_name').focus(), 50);
+}
+function editBox(id){
+  const fz = getCurrentFreezer(); const b = fz.boxes.find(x=>x.id===id); if(!b) return;
+  editingBoxId = id;
+  document.getElementById('boxModalTitle').textContent='보관통 수정';
+  document.getElementById('box_name').value=b.name||'';
+  document.getElementById('box_row').value=b.row||'';
+  document.getElementById('box_col').value=b.col||'';
+  document.getElementById('box_order').value=b.order||'';
+  showModal('boxModal');
+}
+function saveBox(){
+  const fz = getCurrentFreezer(); if(!fz) return;
+  const name = document.getElementById('box_name').value.trim();
+  if(!name){ alert('보관통 이름을 입력하세요'); return; }
+  const row = document.getElementById('box_row').value.trim();
+  const col = document.getElementById('box_col').value.trim();
+  const order = document.getElementById('box_order').value.trim();
+  if(editingBoxId){
+    const b = fz.boxes.find(x=>x.id===editingBoxId);
+    b.name=name; b.row=row; b.col=col; b.order=order;
+  } else {
+    const b = { id: uid(), name, row, col, order, samples:{} };
+    fz.boxes.push(b);
+    currentBoxId = b.id;
+  }
+  saveData(); closeModal('boxModal'); render();
+}
+function deleteBox(id){
+  const fz = getCurrentFreezer(); const b = fz.boxes.find(x=>x.id===id); if(!b) return;
+  if(!confirm(`"${b.name}" 보관통과 그 안의 모든 시료 정보를 삭제합니다. 계속?`)) return;
+  fz.boxes = fz.boxes.filter(x=>x.id!==id);
+  if(currentBoxId===id) currentBoxId=null;
+  saveData(); render();
+}
+
+// ===== Move box to another freezer =====
+let movingBoxId = null;
+function moveBox(id){
+  const fz = getCurrentFreezer(); if(!fz) return;
+  const b = fz.boxes.find(x=>x.id===id); if(!b) return;
+  const others = data.freezers.filter(f=>f.id!==fz.id);
+  if(others.length===0){ alert('이동할 다른 딥프리저가 없습니다. 먼저 딥프리저를 추가하세요.'); return; }
+  movingBoxId = id;
+  document.getElementById('moveBoxSubtitle').textContent =
+    `"${b.name}" 보관통을 현재 "${fz.name}"에서 다른 딥프리저로 이동합니다.`;
+  const sel = document.getElementById('moveBoxTarget');
+  sel.innerHTML = '';
+  others.forEach(f=>{
+    const o = document.createElement('option');
+    o.value = f.id;
+    o.textContent = `${f.name} (${f.boxes.length}통)`;
+    sel.appendChild(o);
+  });
+  showModal('moveBoxModal');
+}
+function confirmMoveBox(){
+  const fz = getCurrentFreezer(); if(!fz || !movingBoxId) return;
+  const targetId = document.getElementById('moveBoxTarget').value;
+  const target = data.freezers.find(f=>f.id===targetId);
+  if(!target){ alert('대상 딥프리저를 선택하세요'); return; }
+  const idx = fz.boxes.findIndex(x=>x.id===movingBoxId);
+  if(idx<0) return;
+  const [box] = fz.boxes.splice(idx, 1);
+  target.boxes.push(box);
+  saveData();
+  // Jump to target freezer so user sees the result
+  currentFreezerId = target.id;
+  currentBoxId = box.id;
+  movingBoxId = null;
+  closeModal('moveBoxModal');
+  render();
+}
+
+// ===== Sample grid =====
+const ROWS = 10, COLS = 10;
+const rowLabel = i => String.fromCharCode(65+i); // A..J
+const colLabel = j => j+1;                       // 1..10
+const cellKey  = (r,c) => `${rowLabel(r)}${colLabel(c)}`;
+
+let selection = new Set(); // cellKey set
+let dragState = null; // {startR,startC, baseSelection, additive, moved}
+let lastAnchor = null; // cellKey for shift-click
+let lastRenderedBoxId = null;
+let gridEventsBound = false;
+
+function renderSampleGrid(){
+  const panel = document.getElementById('samplePanel');
+  const box = getCurrentBox();
+  if(!box){ panel.style.display='none'; return; }
+  panel.style.display='';
+  const fz = getCurrentFreezer();
+  const loc = [box.row,box.col,box.order].filter(x=>x!==undefined&&x!=='').join('-');
+  document.getElementById('sampleMeta').textContent = `- ${box.name} · ${fz.name}${loc?' · '+loc:''}`;
+
+  // Build color map from sample types currently in this box
+  const typeSet = new Set();
+  Object.values(box.samples||{}).forEach(s=>{ if(s && !s.released && s.type) typeSet.add(s.type.trim()); });
+  const legendArr=[];
+  typeSet.forEach(t=>legendArr.push(t));
+  legendArr.sort((a,b)=>a.localeCompare(b));
+
+  // Legend
+  const legendEl = document.getElementById('legend');
+  if(legendArr.length===0){
+    legendEl.innerHTML = '<span style="color:#999; font-size:12px">샘플 종류별 색상 범례 (아직 없음)</span>';
+  } else {
+    let lhtml = '';
+    legendArr.forEach(t=>{
+      const count = Object.values(box.samples).filter(s=>s&&!s.released&&s.type&&s.type.trim()===t).length;
+      lhtml += `<span class="item"><span class="sw" style="background:${colorForType(t)}"></span>${escapeHtml(t)} (${count})</span>`;
+    });
+    lhtml += `<span class="item" style="background:#ffe8d6"><span class="sw" style="background:#ffbf85"></span>반출됨</span>`;
+    legendEl.innerHTML = lhtml;
+  }
+
+  // Grid
+  let html = '<table class="grid"><thead><tr><th></th>';
+  for(let c=0;c<COLS;c++) html += `<th>${colLabel(c)}</th>`;
+  html += '</tr></thead><tbody>';
+  for(let r=0;r<ROWS;r++){
+    html += `<tr><th>${rowLabel(r)}</th>`;
+    for(let c=0;c<COLS;c++){
+      const k = cellKey(r,c);
+      const s = box.samples[k];
+      let classes='cell';
+      let style='';
+      let inner='';
+      if(s){
+        classes += ' filled';
+        if(s.released){ classes += ' released'; }
+        else if(s.type){ style = `background:${colorForType(s.type)};`; }
+        const idPart = s.id ? `<div class="id">${escapeHtml(s.id)}</div>` : '';
+        const typePart = s.type ? `<div>${escapeHtml(s.type)}</div>` : '';
+        inner = `<div class="cell-inner">${idPart}${typePart}</div>`;
+      }
+      if(selection.has(k)) classes += ' selected';
+      const tip = s ? tooltipOf(s) : k;
+      html += `<td class="${classes}" style="${style}" data-key="${k}" data-idx="${r*COLS+c}" title="${escapeAttr(tip)}">${inner}</td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  document.getElementById('gridWrap').innerHTML = html;
+  bindGridEventsOnce();
+  updateSelCount();
+}
+
+function tooltipOf(s){
+  if(!s) return '';
+  const parts=[];
+  if(s.released){ parts.push('📤 반출됨'); }
+  else parts.push('🧊 보관 중');
+  if(s.date) parts.push(`보관일: ${s.date}`);
+  if(s.id) parts.push(`개체번호: ${s.id}`);
+  if(s.species) parts.push(`종: ${s.species}`);
+  if(s.type) parts.push(`샘플종류: ${s.type}`);
+  if(s.handler) parts.push(`담당자: ${s.handler}`);
+  if(s.released){
+    if(s.outDate) parts.push(`반출일: ${s.outDate}`);
+    if(s.outTo) parts.push(`반출처: ${s.outTo}`);
+    if(s.note) parts.push(`비고: ${s.note}`);
+  }
+  return parts.join('\n');
+}
+
+function colorForType(t){
+  const s = (t||'').trim().toLowerCase();
+  if(!s) return '#ffffff';
+  let h=0; for(let i=0;i<s.length;i++) h=(h*31 + s.charCodeAt(i))%360;
+  return `hsl(${h}, 65%, 84%)`;
+}
+
+// ===== Grid selection (event delegation, bound once) =====
+function bindGridEventsOnce(){
+  if(gridEventsBound) return;
+  const wrap = document.getElementById('gridWrap');
+  if(!wrap) return;
+  wrap.addEventListener('mousedown', e=>{
+    const td = e.target.closest('td.cell'); if(!td || !wrap.contains(td)) return;
+    onCellMouseDown(e, td);
+  });
+  wrap.addEventListener('mouseover', e=>{
+    if(!dragState) return;
+    const td = e.target.closest('td.cell'); if(!td || !wrap.contains(td)) return;
+    onCellMouseEnter(e, td);
+  });
+  wrap.addEventListener('dblclick', e=>{
+    const td = e.target.closest('td.cell'); if(!td || !wrap.contains(td)) return;
+    onCellDblClick(e, td);
+  });
+  // prevent browser text-drag interfering
+  wrap.addEventListener('dragstart', e=>e.preventDefault());
+  // global mouseup bound ONCE
+  document.addEventListener('mouseup', onMouseUp);
+  gridEventsBound = true;
+}
+
+function keyToRC(k){
+  const r = k.charCodeAt(0)-65;
+  const c = parseInt(k.slice(1),10)-1;
+  return {r,c};
+}
+
+function onCellMouseDown(e, td){
+  e.preventDefault();
+  const k = td.dataset.key;
+  const {r,c} = keyToRC(k);
+
+  if(e.shiftKey && lastAnchor){
+    const anc = keyToRC(lastAnchor);
+    const base = (e.ctrlKey||e.metaKey) ? new Set(selection) : new Set();
+    addRect(base, anc.r, anc.c, r, c);
+    selection = base;
+    refreshSelectionVisual();
+    return;
+  }
+
+  const additive = e.ctrlKey||e.metaKey;
+  const base = additive ? new Set(selection) : new Set();
+  dragState = { startR:r, startC:c, baseSelection: base, additive, moved:false };
+  selection = new Set(base);
+  selection.add(k);
+  lastAnchor = k;
+  refreshSelectionVisual();
+}
+
+function onCellMouseEnter(e, td){
+  if(!dragState) return;
+  const k = td.dataset.key;
+  const {r,c} = keyToRC(k);
+  if(r===dragState.startR && c===dragState.startC && !dragState.moved) return;
+  dragState.moved = true;
+  const newSel = new Set(dragState.baseSelection);
+  addRect(newSel, dragState.startR, dragState.startC, r, c);
+  selection = newSel;
+  refreshSelectionVisual();
+}
+
+function onMouseUp(e){
+  if(dragState && !dragState.moved && dragState.additive){
+    // ctrl+click (no drag) on already-selected cell toggles it off
+    const startKey = cellKey(dragState.startR, dragState.startC);
+    if(dragState.baseSelection.has(startKey)){
+      selection = new Set(dragState.baseSelection);
+      selection.delete(startKey);
+      refreshSelectionVisual();
+    }
+  }
+  dragState = null;
+}
+
+function addRect(set, r1, c1, r2, c2){
+  const rs = Math.min(r1,r2), re = Math.max(r1,r2);
+  const cs = Math.min(c1,c2), ce = Math.max(c1,c2);
+  for(let r=rs; r<=re; r++){
+    for(let c=cs; c<=ce; c++){
+      set.add(cellKey(r,c));
+    }
+  }
+}
+
+function refreshSelectionVisual(){
+  document.querySelectorAll('#gridWrap td.cell').forEach(td=>{
+    const want = selection.has(td.dataset.key);
+    const has = td.classList.contains('selected');
+    if(want && !has) td.classList.add('selected');
+    else if(!want && has) td.classList.remove('selected');
+  });
+  updateSelCount();
+}
+
+function updateSelCount(){
+  const el = document.getElementById('selCount'); if(!el) return;
+  el.textContent = `${selection.size}개 선택됨`;
+}
+function clearSelection(){ selection.clear(); refreshSelectionVisual(); }
+function clearSelectedCells(){
+  const box = getCurrentBox(); if(!box) return;
+  if(selection.size===0){ alert('선택된 칸이 없습니다'); return; }
+  if(!confirm(`${selection.size}개 칸의 정보를 비웁니다. 계속?`)) return;
+  selection.forEach(k=>{ delete box.samples[k]; });
+  saveData(); render();
+}
+
+function onCellDblClick(e, td){
+  const k = td.dataset.key;
+  selection = new Set([k]);
+  lastAnchor = k;
+  refreshSelectionVisual();
+  openEditForSelection();
+}
+
+// Keyboard ESC to clear
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape'){
+    const open = document.querySelector('.modal-back.show');
+    if(open){ open.classList.remove('show'); }
+    else if(selection.size>0){ clearSelection(); }
+  }
+});
+
+// ===== Edit modal =====
+let currentTab = 'stored';
+function switchTab(t){
+  currentTab = t;
+  document.querySelectorAll('.tabs .tab').forEach(el=>el.classList.toggle('active', el.dataset.tab===t));
+  document.querySelectorAll('.tab-panel').forEach(el=>el.classList.toggle('active', el.dataset.tab===t));
+}
+
+function openEditForSelection(){
+  const box = getCurrentBox(); if(!box){ alert('보관통을 먼저 선택하세요'); return; }
+  if(selection.size===0){ alert('먼저 칸을 선택하세요 (드래그 또는 Ctrl+클릭)'); return; }
+  const keys = [...selection];
+  const samples = keys.map(k=>box.samples[k]).filter(x=>x);
+  const isMulti = keys.size>1 || keys.length>1;
+  document.getElementById('editTitle').textContent = keys.length>1 ? `시료 일괄 편집 (${keys.length}개 칸)` : '시료 정보 입력';
+  document.getElementById('editSubtitle').textContent = keys.length>1
+    ? `선택된 칸: ${keys.slice(0,20).join(', ')}${keys.length>20?' ...':''} · 비워둔 필드는 기존 값을 유지합니다.`
+    : `칸: ${keys[0]}`;
+
+  // Show/hide "keep" tab for multi-select
+  document.getElementById('keepTab').style.display = keys.length>1 ? '' : 'none';
+
+  // Defaults: if single cell with data, load it; else blanks, date=today
+  const s = keys.length===1 ? (box.samples[keys[0]]||{}) : {};
+  const isReleased = s.released===true;
+  switchTab(isReleased?'released':'stored');
+  // stored fields
+  document.getElementById('s_date').value = s.date || todayStr();
+  document.getElementById('s_id').value = s.id || '';
+  document.getElementById('s_species').value = s.species || '';
+  document.getElementById('s_type').value = s.type || '';
+  document.getElementById('s_handler').value = s.handler || '';
+  // released fields
+  document.getElementById('r_date').value = s.date || todayStr();
+  document.getElementById('r_id').value = s.id || '';
+  document.getElementById('r_species').value = s.species || '';
+  document.getElementById('r_type').value = s.type || '';
+  document.getElementById('r_handler').value = s.handler || '';
+  document.getElementById('r_outDate').value = s.outDate || todayStr();
+  document.getElementById('r_outTo').value = s.outTo || '';
+  document.getElementById('r_note').value = s.note || '';
+
+  showModal('editModal');
+}
+
+function saveEdit(){
+  const box = getCurrentBox(); if(!box) return;
+  const keys = [...selection];
+  if(keys.length===0){ closeModal('editModal'); return; }
+  const multi = keys.length>1;
+
+  const fields = currentTab==='released' ? {
+    released:true,
+    date: document.getElementById('r_date').value,
+    id: document.getElementById('r_id').value.trim(),
+    species: document.getElementById('r_species').value.trim(),
+    type: document.getElementById('r_type').value.trim(),
+    handler: document.getElementById('r_handler').value.trim(),
+    outDate: document.getElementById('r_outDate').value,
+    outTo: document.getElementById('r_outTo').value.trim(),
+    note: document.getElementById('r_note').value.trim(),
+  } : currentTab==='stored' ? {
+    released:false,
+    date: document.getElementById('s_date').value,
+    id: document.getElementById('s_id').value.trim(),
+    species: document.getElementById('s_species').value.trim(),
+    type: document.getElementById('s_type').value.trim(),
+    handler: document.getElementById('s_handler').value.trim(),
+  } : { keep:true,
+    date: document.getElementById('s_date').value,
+    id: document.getElementById('s_id').value.trim(),
+    species: document.getElementById('s_species').value.trim(),
+    type: document.getElementById('s_type').value.trim(),
+    handler: document.getElementById('s_handler').value.trim(),
+  };
+
+  keys.forEach(k=>{
+    const prev = box.samples[k] || {};
+    let next = { ...prev };
+    if(fields.keep){
+      // keep released/stored state; only update fields that are non-empty
+      ['date','id','species','type','handler'].forEach(f=>{
+        if(fields[f]!=='' && fields[f]!=null) next[f]=fields[f];
+      });
+    } else if(fields.released){
+      if(!multi){
+        next = { ...fields };
+      } else {
+        next.released = true;
+        ['date','id','species','type','handler','outDate','outTo','note'].forEach(f=>{
+          if(fields[f]!=='' && fields[f]!=null) next[f]=fields[f];
+        });
+      }
+    } else {
+      // stored
+      if(!multi){
+        next = { ...fields };
+      } else {
+        next.released = false;
+        ['date','id','species','type','handler'].forEach(f=>{
+          if(fields[f]!=='' && fields[f]!=null) next[f]=fields[f];
+        });
+        // when switching to stored state, clear release-specific fields
+        delete next.outDate; delete next.outTo; delete next.note;
+      }
+    }
+    // don't save totally empty object
+    const hasAny = next.date||next.id||next.species||next.type||next.handler||next.outTo||next.note||next.outDate||next.released;
+    if(hasAny) box.samples[k] = next; else delete box.samples[k];
+  });
+  saveData(); closeModal('editModal'); render();
+}
+
+// ===== Search =====
+function openSearch(){
+  const sel = document.getElementById('searchFreezer');
+  sel.innerHTML = '<option value="all">모든 딥프리저</option>';
+  data.freezers.forEach(fz=>{
+    const o = document.createElement('option'); o.value=fz.id; o.textContent=fz.name; sel.appendChild(o);
+  });
+  document.getElementById('searchKeyword').value='';
+  document.getElementById('searchStatus').value='all';
+  document.getElementById('searchResult').innerHTML='';
+  showModal('searchModal');
+  setTimeout(()=>document.getElementById('searchKeyword').focus(), 50);
+}
+
+function runSearch(){
+  const kw = document.getElementById('searchKeyword').value.trim().toLowerCase();
+  const status = document.getElementById('searchStatus').value;
+  const fzFilter = document.getElementById('searchFreezer').value;
+  const rows=[];
+  data.freezers.forEach(fz=>{
+    if(fzFilter!=='all' && fz.id!==fzFilter) return;
+    fz.boxes.forEach(b=>{
+      Object.entries(b.samples||{}).forEach(([ck,s])=>{
+        if(!s) return;
+        if(status==='stored' && s.released) return;
+        if(status==='released' && !s.released) return;
+        if(kw){
+          const hay = [s.id,s.species,s.type,s.handler,s.outTo,s.note].map(x=>(x||'').toLowerCase()).join(' ');
+          if(!hay.includes(kw)) return;
+        }
+        rows.push({fz, box:b, cellKey:ck, s});
+      });
+    });
+  });
+  const out = document.getElementById('searchResult');
+  if(rows.length===0){ out.innerHTML='<div class="empty">검색 결과가 없습니다.</div>'; return; }
+  let html = `<div style="margin:4px 0 8px; font-size:12px; color:#666">총 ${rows.length}건</div>`;
+  html += '<table><thead><tr><th>상태</th><th>딥프리저</th><th>보관통 위치</th><th>보관통</th><th>칸</th><th>보관일</th><th>개체번호</th><th>종</th><th>종류</th><th>담당자</th><th>반출정보</th></tr></thead><tbody>';
+  rows.forEach(r=>{
+    const loc = [r.box.row,r.box.col,r.box.order].filter(x=>x).join('-');
+    const released = r.s.released;
+    const relInfo = released ? `${r.s.outDate||''} / ${escapeHtml(r.s.outTo||'')}` : '';
+    html += `<tr class="result-row ${released?'released':''}" onclick="jumpToCell('${r.fz.id}','${r.box.id}','${r.cellKey}')">
+      <td>${released?'📤 반출':'🧊 보관'}</td>
+      <td>${escapeHtml(r.fz.name)}</td>
+      <td>${escapeHtml(loc)}</td>
+      <td>${escapeHtml(r.box.name)}</td>
+      <td>${r.cellKey}</td>
+      <td>${r.s.date||''}</td>
+      <td>${escapeHtml(r.s.id||'')}</td>
+      <td>${escapeHtml(r.s.species||'')}</td>
+      <td>${escapeHtml(r.s.type||'')}</td>
+      <td>${escapeHtml(r.s.handler||'')}</td>
+      <td>${relInfo}</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  out.innerHTML = html;
+}
+
+function jumpToCell(fzId, boxId, key){
+  currentFreezerId=fzId; currentBoxId=boxId;
+  closeModal('searchModal'); render();
+  setTimeout(()=>{
+    const td = document.querySelector(`#gridWrap td[data-key="${key}"]`);
+    if(td){
+      td.classList.add('highlight-flash');
+      td.scrollIntoView({behavior:'smooth', block:'center'});
+      setTimeout(()=>td.classList.remove('highlight-flash'), 6000);
+    }
+  }, 200);
+}
+
+// ===== Export / Import =====
+function exportData(){
+  const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `freezer_data_${todayStr()}.json`;
+  a.click();
+}
+function importData(ev){
+  const f = ev.target.files[0]; if(!f) return;
+  const reader = new FileReader();
+  reader.onload = e=>{
+    try{
+      const obj = JSON.parse(e.target.result);
+      if(!obj.freezers){ alert('형식이 올바르지 않습니다'); return; }
+      if(!confirm('현재 데이터를 덮어쓰고 불러옵니다. 계속?')) return;
+      data = obj; saveData(); currentFreezerId=null; currentBoxId=null; render();
+    }catch(err){ alert('불러오기 실패: '+err.message); }
+    ev.target.value='';
+  };
+  reader.readAsText(f);
+}
+
+// ===== Utils / Modal =====
+function escapeHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+function escapeAttr(s){ return escapeHtml(s).replace(/\n/g,'&#10;'); }
+function showModal(id){ document.getElementById(id).classList.add('show'); }
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+// close modal on backdrop click
+document.querySelectorAll('.modal-back').forEach(bg=>{
+  bg.addEventListener('mousedown', e=>{ if(e.target===bg) bg.classList.remove('show'); });
+});
+
+// ===== Render all =====
+function render(){
+  // Auto-select first freezer / first box so the 10x10 grid shows immediately
+  if(!currentFreezerId && data.freezers.length>0){
+    currentFreezerId = data.freezers[0].id;
+  }
+  const fz = getCurrentFreezer();
+  if(fz && !currentBoxId && fz.boxes.length>0){
+    const sorted = [...fz.boxes].sort((a,b)=>natCmp(a.row,b.row)||natCmp(a.col,b.col)||natCmp(a.order,b.order)||natCmp(a.name,b.name));
+    currentBoxId = sorted[0].id;
+  }
+  // Only clear selection when the active box actually changes (not on every save)
+  if(currentBoxId !== lastRenderedBoxId){
+    selection.clear();
+    lastAnchor = null;
+    lastRenderedBoxId = currentBoxId;
+  }
+  renderFreezerList();
+  renderBoxTable();
+  renderSampleGrid();
+}
+render();
+</script>
+</body>
+</html>
